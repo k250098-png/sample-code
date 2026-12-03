@@ -1,0 +1,192 @@
+import pandas as pd
+import numpy as np
+
+# ==============================================================================
+# 1. SERIES (1-D LABELED ARRAY)
+# ==============================================================================
+s1 = pd.Series([78, 85, 92, 67])                              # Default integer index 0..3
+s2 = pd.Series([78, 85, 92], index=['Ali', 'Sara', 'Ahmed'])  # Custom labels
+
+val = s2['Sara']        # 85 (access by label)
+# Attributes: s2.index, s2.values, s2.dtype, s2.size
+# Math: s2.mean(), s2.max(), s2.min(), s2.sum()
+
+# ==============================================================================
+# 2. DATAFRAME CREATION & I/O (CSV / EXCEL)
+# ==============================================================================
+# From dict of lists (most common)
+df = pd.DataFrame({
+    'Name': ['Ali', 'Sara', 'Ahmed', 'Noor', 'Zain'],
+    'Age': [21, 22, 20, 23, 21],
+    'Department': ['CS', 'IT', 'CS', 'AI', 'IT'],
+    'Marks': [78, 92, 67, 88, 81]
+})
+
+# Other ways:
+# pd.DataFrame([{'Name': 'Ali', 'Marks': 78}, {'Name': 'Sara', 'Marks': 92}])
+# pd.DataFrame([['Ali', 78], ['Sara', 92]], columns=['Name', 'Marks'])
+
+# Loading & Saving (EXAM TRAP: Always pass index=False when saving!)
+# df = pd.read_csv('data.csv')                     # Options: sep=';', na_values=['NA'], usecols=[...], nrows=10
+# df_xl = pd.read_excel('data.xlsx', sheet_name='Sheet1')  # Requires openpyxl
+# df.to_csv('output.csv', index=False)
+# df.to_excel('output.xlsx', index=False)
+
+# ==============================================================================
+# 3. INSPECTING A DATASET (EDA BASICS)
+# ==============================================================================
+# df.head(5)                  # First 5 rows (default 5)
+# df.tail(2)                  # Last 2 rows
+# df.shape                    # Tuple (rows, cols) -> NO parentheses!
+# df.columns                  # Column names
+# df.index                    # Row index
+# df.dtypes                   # Data type of each column
+# df.info()                   # Non-null counts + memory + dtypes
+# df.describe()               # Summary stats for numeric cols (add include='all' for text too)
+
+# ==============================================================================
+# 4. SELECTION: COLUMNS, loc (LABELS) & iloc (POSITIONS)
+# ==============================================================================
+col_series = df['Name']              # Single column -> returns Series
+sub_df = df[['Name', 'Marks']]       # Multiple columns -> returns DataFrame (double brackets!)
+
+# loc[row_label, col_label] -> STOP IS INCLUSIVE
+r_loc = df.loc[0]                    # Row with index label 0
+s_loc = df.loc[0:2, ['Name', 'Marks']]  # Rows 0, 1, AND 2
+
+# iloc[row_pos, col_pos] -> STOP IS EXCLUSIVE (standard Python slicing)
+r_iloc = df.iloc[0]                  # First row
+s_iloc = df.iloc[0:2, 0:2]           # Rows 0..1, Cols 0..1
+
+# Index manipulation
+df_idx = df.set_index('Name')        # Makes 'Name' the row index -> df_idx.loc['Sara']
+df_reset = df_idx.reset_index()      # Moves index back into a regular column
+
+# ==============================================================================
+# 5. FILTERING ROWS (CRITICAL EXAM SYNTAX)
+# ==============================================================================
+# MUST use &, |, ~ (NOT and/or/not) and wrap EVERY condition in parentheses ()
+high = df[df['Marks'] > 80]
+cs_high = df[(df['Department'] == 'CS') & (df['Marks'] >= 75)]
+it_or_top = df[(df['Department'] == 'IT') | (df['Marks'] > 90)]
+not_cs = df[~(df['Department'] == 'CS')]
+
+# Membership, Range & Null checks
+chosen = df[df['Department'].isin(['CS', 'AI'])]
+mid = df[df['Marks'].between(70, 90)]        # Inclusive on both ends
+missing = df[df['Marks'].isna()]             # Rows where Marks is NaN
+known = df[df['Marks'].notna()]              # Rows where Marks is NOT NaN
+
+# String filtering (case=False ignores case, na=False avoids error on NaNs)
+starts_a = df[df['Name'].str.startswith('A', na=False)]
+has_a = df[df['Name'].str.contains('a', case=False, na=False)]
+
+# Alternative clean string query
+q_res = df.query("Department == 'CS' and Marks >= 70")
+
+# ==============================================================================
+# 6. DATA CLEANING: MISSING VALUES, DUPLICATES & TYPES
+# ==============================================================================
+# Check missing values
+null_per_col = df.isna().sum()               # Count of NaNs per column
+total_nulls = df.isna().sum().sum()          # Total NaNs in entire DataFrame
+
+# Drop missing values
+df_clean = df.dropna()                       # Drop row if ANY column is NaN
+df_sub = df.dropna(subset=['Marks'])         # Drop row ONLY if 'Marks' is NaN (common exam task!)
+
+# Impute (fill) missing values
+df['Marks'] = df['Marks'].fillna(df['Marks'].mean())      # Fill numeric with mean (or .median())
+df['Department'] = df['Department'].fillna('Unknown')     # Fill categorical with string
+
+# Duplicates
+dup_count = df.duplicated().sum()            # Count exact duplicate rows
+df = df.drop_duplicates()                    # Remove duplicate rows (subset=['Name'] for specific col)
+
+# Text standardization & Type conversion
+df['Name'] = df['Name'].astype('string').str.strip().str.title()
+df['Department'] = df['Department'].astype('string').str.strip().str.upper()
+df['Department'] = df['Department'].replace({'COMPUTER SCIENCE': 'CS'})
+
+# Safe numeric & datetime conversion (errors='coerce' turns invalid text into NaN)
+# df['Marks'] = pd.to_numeric(df['Marks'], errors='coerce')
+# df['Age'] = df['Age'].astype(int)          # Fails if NaNs exist (use 'Int64' if NaNs exist)
+
+# ==============================================================================
+# 7. FEATURE ENGINEERING, SORTING & COLUMN MANAGEMENT
+# ==============================================================================
+# Vectorized new columns (preferred over loops/apply for simple math)
+df['Marks_Ratio'] = df['Marks'] / 100
+df['Passed'] = df['Marks'] >= 50             # Boolean column (True/False)
+
+# Custom function with .apply()
+def get_grade(m):
+    if pd.isna(m): return 'N/A'
+    if m >= 90: return 'A'
+    elif m >= 80: return 'B'
+    elif m >= 70: return 'C'
+    elif m >= 50: return 'D'
+    return 'F'
+
+df['Grade'] = df['Marks'].apply(get_grade)
+
+# Date extraction
+dates = pd.to_datetime(pd.Series(['2023-01-15', '2023-06-20']), errors='coerce')
+years = dates.dt.year                        # 2023, 2023
+months = dates.dt.month                      # 1, 6
+month_names = dates.dt.month_name()          # 'January', 'June'
+day_names = dates.dt.day_name()              # 'Sunday', 'Tuesday'
+
+# Rename, Drop, Reorder & Sort
+df = df.rename(columns={'Marks': 'Score'})
+df = df.drop(columns=['Marks_Ratio'], errors='ignore')
+# df = df[['Name', 'Department', 'Score', 'Grade']]   # Reorder columns
+
+top_5 = df.sort_values(by='Score', ascending=False).head(5)
+sorted_multi = df.sort_values(by=['Department', 'Score'], ascending=[True, False]).reset_index(drop=True)
+
+# ==============================================================================
+# 8. AGGREGATIONS, GROUPBY & PIVOT TABLES (HIGH EXAM PRIORITY)
+# ==============================================================================
+# Single column stats: .count(), .mean(), .median(), .mode(), .std(), .var(), .min(), .max(), .sum()
+freq = df['Department'].value_counts(dropna=False)  # Frequency count of each category
+
+# GroupBy (Split-Apply-Combine)
+dept_avg = df.groupby('Department')['Score'].mean()
+
+# Multiple aggregations at once (named columns -> very clean for exam outputs!)
+summary = df.groupby('Department').agg(
+    Student_Count=('Name', 'count'),
+    Avg_Score=('Score', 'mean'),
+    Max_Score=('Score', 'max')
+).reset_index()
+
+# Pivot Table (cross-tabulation summary)
+pivot = pd.pivot_table(
+    df,
+    index='Department',      # Rows
+    columns='Passed',        # Columns (optional)
+    values='Score',          # Values to aggregate
+    aggfunc='mean'           # Can be 'sum', 'count', 'max', or ['mean', 'count']
+)
+
+# ==============================================================================
+# 9. COMBINING DATAFRAMES: concat(), merge() & join()
+# ==============================================================================
+# 1) concat() -> Stack vertically (axis=0) or side-by-side (axis=1)
+t1 = pd.DataFrame({'ID': [1, 2], 'Name': ['Ali', 'Sara']})
+t2 = pd.DataFrame({'ID': [3, 4], 'Name': ['Ahmed', 'Noor']})
+stacked = pd.concat([t1, t2], axis=0, ignore_index=True)
+
+# 2) merge() -> SQL-style join on a matching key column
+scores_df = pd.DataFrame({'ID': [1, 2, 5], 'Score': [85, 90, 75]})
+
+inner_m = pd.merge(stacked, scores_df, on='ID', how='inner')  # Only matching IDs (1, 2)
+left_m  = pd.merge(stacked, scores_df, on='ID', how='left')   # All left rows + matching right
+right_m = pd.merge(stacked, scores_df, on='ID', how='right')  # All right rows + matching left
+outer_m = pd.merge(stacked, scores_df, on='ID', how='outer')  # All rows from both (unmatched = NaN)
+
+# 3) join() -> Combines on INDEX instead of a column
+left_idx = stacked.set_index('ID')
+right_idx = scores_df.set_index('ID')
+joined = left_idx.join(right_idx, how='left')
