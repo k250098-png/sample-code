@@ -1,0 +1,317 @@
+# ==========================================
+# 1. IMPORT LIBRARIES
+# ==========================================
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.tree import DecisionTreeClassifier, export_text
+
+from sklearn.neural_network import MLPClassifier
+from sklearn.linear_model import LogisticRegression
+
+from sklearn.metrics import (
+    accuracy_score,
+    f1_score,
+    confusion_matrix,
+    classification_report
+)
+
+
+# ==========================================
+# 2. LOAD DATASET
+# ==========================================
+
+df = pd.read_csv("loan_data.csv")
+
+print(df.head())
+print(df.shape)
+print(df.info())
+print(df.describe())
+print(df.isnull().sum())
+
+
+# ==========================================
+# 3. DATA CLEANING
+# ==========================================
+
+# Remove duplicates
+df = df.drop_duplicates()
+
+# Handle missing numerical values
+df = df.fillna(df.median(numeric_only=True))
+
+# Save cleaned dataset
+df.to_csv("cleaned_data.csv", index=False)
+
+
+# ==========================================
+# 4. TARGET DISTRIBUTION
+# ==========================================
+
+print("\nClass Counts:")
+print(df["Default"].value_counts())
+
+print("\nClass Percentages:")
+print(df["Default"].value_counts(normalize=True) * 100)
+
+print("\nMean and Standard Deviation:")
+print(df.groupby("Default").agg(["mean", "std"]))
+
+mean_values = df.groupby("Default").mean(numeric_only=True)
+
+differences = (
+    mean_values.loc[1] - mean_values.loc[0]
+).abs()
+
+print("\nLargest Feature Differences:")
+print(differences.sort_values(ascending=False).head(2))
+
+
+# ==========================================
+# 5. SEPARATE X AND y
+# ==========================================
+
+X = df.drop("Default", axis=1)
+y = df["Default"]
+
+
+# ==========================================
+# 6. TRAIN TEST SPLIT
+# ==========================================
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X,
+    y,
+    test_size=0.2,
+    random_state=42,
+    stratify=y
+)
+
+
+# ==========================================
+# 7. FEATURE SCALING
+# ==========================================
+
+scaler = StandardScaler()
+
+X_train_scaled = scaler.fit_transform(X_train)
+X_test_scaled = scaler.transform(X_test)
+
+
+# ==========================================
+# 8. KNN - TEST DIFFERENT K VALUES
+)
+# ==========================================
+
+k_values = [3, 5, 7, 9, 11]
+
+for k in k_values:
+
+    knn = KNeighborsClassifier(n_neighbors=k)
+
+    knn.fit(X_train_scaled, y_train)
+
+    pred = knn.predict(X_test_scaled)
+
+    print("\nK =", k)
+
+    print("Accuracy:",
+          round(accuracy_score(y_test, pred), 4))
+
+    print("F1 Score:",
+          round(f1_score(y_test, pred), 4))
+
+
+# ==========================================
+# 9. FIND BEST KNN USING F1 SCORE
+# ==========================================
+
+best_k = 0
+best_f1 = 0
+
+for k in k_values:
+
+    knn = KNeighborsClassifier(n_neighbors=k)
+
+    knn.fit(X_train_scaled, y_train)
+
+    pred = knn.predict(X_test_scaled)
+
+    score = f1_score(y_test, pred)
+
+    if score > best_f1:
+        best_f1 = score
+        best_k = k
+
+
+best_knn = KNeighborsClassifier(n_neighbors=best_k)
+
+best_knn.fit(X_train_scaled, y_train)
+
+knn_pred = best_knn.predict(X_test_scaled)
+
+print("\nBest K:", best_k)
+print("Best F1:", round(best_f1, 4))
+
+print("KNN Confusion Matrix:")
+print(confusion_matrix(y_test, knn_pred))
+
+
+# ==========================================
+# 10. DECISION TREE
+# ==========================================
+
+tree = DecisionTreeClassifier(
+    max_depth=4,
+    random_state=42
+)
+
+tree.fit(X_train, y_train)
+
+tree_pred = tree.predict(X_test)
+
+print("\nDecision Tree Accuracy:",
+      round(accuracy_score(y_test, tree_pred), 4))
+
+print("Decision Tree F1:",
+      round(f1_score(y_test, tree_pred), 4))
+
+)
+print("Decision Tree Confusion Matrix:")
+print(confusion_matrix(y_test, tree_pred))
+
+
+# Feature Importance
+print("\nFeature Importance:")
+
+for name, importance in zip(
+    X.columns,
+    tree.feature_importances_
+):
+    print(name, ":", round(importance, 4))
+
+
+# Export Decision Tree Rules
+print("\nDecision Tree Rules:")
+
+print(
+    export_text(
+        tree,
+        feature_names=list(X.columns)
+    )
+)
+
+
+# ==========================================
+# 11. MLP CLASSIFIER
+# ==========================================
+
+mlp = MLPClassifier(
+    hidden_layer_sizes=(8, 4),
+    activation="relu",
+    solver="adam",
+    max_iter=1000,
+    random_state=42
+)
+
+mlp.fit(X_train_scaled, y_train)
+
+print("\nMLP Training Loss:", mlp.loss_)
+print("MLP Iterations:", mlp.n_iter_)
+
+
+# ==========================================
+# 12. MLP WEIGHTS, BIASES AND PARAMETERS
+# ==========================================
+
+total_params = 0
+
+for i, (W, b) in enumerate(
+    zip(mlp.coefs_, mlp.intercepts_)
+):
+
+    print("\nLayer:", i + 1)
+
+    print("Weight Shape:", W.shape)
+    print("Bias Shape:", b.shape)
+
+    total_params += W.size + b.size
+
+print("\nTotal Trainable Parameters:", total_params)
+
+
+# ==========================================
+# 13. MLP PREDICTIONS AND PROBABILITIES
+# ==========================================
+
+mlp_pred = mlp.predict(X_test_scaled)
+
+probabilities = mlp.predict_proba(X_test_scaled)
+
+print("\nFirst 5 Predicted Labels:")
+print(mlp_pred[:5])
+
+print("\nFirst 5 Predicted Probabilities:")
+print(probabilities[:5])
+
+
+# ==========================================
+# 14. MLP EVALUATION
+# ==========================================
+
+print("\nMLP Accuracy:",
+      round(accuracy_score(y_test, mlp_pred), 4))
+
+print("MLP F1 Score:",
+      round(f1_score(y_test, mlp_pred), 4))
+
+print("MLP Confusion Matrix:")
+print(confusion_matrix(y_test, mlp_pred))
+
+
+# ==========================================
+# 15. LOGISTIC REGRESSION
+# ==========================================
+
+lr = LogisticRegression(random_state=42)
+
+lr.fit(X_train_scaled, y_train)
+
+lr_pred = lr.predict(X_test_scaled)
+
+print("\nLogistic Regression Accuracy:",
+      round(accuracy_score(y_test, lr_pred), 4))
+
+print("Logistic Regression Confusion Matrix:")
+print(confusion_matrix(y_test, lr_pred))
+
+
+# ==========================================
+# 16. COMPARE MLP AND LOGISTIC REGRESSION
+# ==========================================
+
+mlp_accuracy = accuracy_score(y_test, mlp_pred)
+lr_accuracy = accuracy_score(y_test, lr_pred)
+
+if mlp_accuracy > lr_accuracy:
+    print("\nMLP performed better.")
+
+elif lr_accuracy > mlp_accuracy:
+    print("\nLogistic Regression performed better.")
+
+else:
+    print("\nBoth models have equal accuracy.")
+
+
+# ==========================================
+# 17. CLASSIFICATION REPORT
+# ==========================================
+
+print("\nMLP Classification Report:")
+print(classification_report(y_test, mlp_pred))
